@@ -83,7 +83,6 @@ impl Lexer {
             ("||", LogicalOr),
             ("&&=", LogicalAndEqual),
             ("||=", LogicalOrEqual),
-            ("!", LogicalNot),
             ("!=", Inequality),
             ("+", Plus),
             ("+=", PlusEqual),
@@ -99,6 +98,8 @@ impl Lexer {
             ("*=", MultiplicationEqual),
             ("/", Division),
             ("/=", DivisionEqual),
+            ("%", Modulus),
+            ("%=", ModulusEqual),
         ];
 
         let operator_starting_chars: HashSet<char> = entries
@@ -339,16 +340,19 @@ impl Lexer {
                 .iter()
                 .collect::<String>();
 
-            if let Some(token) = self.operator_map.get(op_str) {
-                self.cursor_idx = end_idx + 1;
-                return Ok(token.clone());
+            if let Some(token) = self.operator_map.get(op_str).cloned() {
+                for _ in 0..op_str.len() {
+                    self.advance();
+                }
+
+                return Ok(token);
             }
         }
 
         Err(LexError::UnknownOperator {
             operator: self.peek().unwrap(),
             line: self.line_num,
-            start_idx: self.cursor_idx,
+            start_idx: self.column_idx,
         })
     }
 
@@ -401,8 +405,11 @@ impl Lexer {
                     return self.scan_operators();
                 }
 
-                println!("Here, c: {c}");
-                todo!()
+                return Err(LexError::UnknownOperator {
+                    operator: c,
+                    line: self.line_num,
+                    start_idx: self.column_idx,
+                });
             })()?;
 
             tokens.push(Spanned { token, line });

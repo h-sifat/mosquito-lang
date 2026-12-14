@@ -44,6 +44,8 @@ pub enum TokenType {
     Division,
     MultiplicationEqual,
     DivisionEqual,
+    Modulus,
+    ModulusEqual,
     Equality,
     Inequality,
     LessThanOrEqual,

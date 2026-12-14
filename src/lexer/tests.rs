@@ -313,6 +313,21 @@ fn operators() {
         ("!", &[(LogicalNot, 1), (Eof, 1)]),
         (":", &[(Colon, 1), (Eof, 1)]),
         ("?", &[(Question, 1), (Eof, 1)]),
+        // single-char operators standalone
+        ("=", &[(Assignment, 1), (Eof, 1)]),
+        ("+", &[(Plus, 1), (Eof, 1)]),
+        ("-", &[(Minus, 1), (Eof, 1)]),
+        ("*", &[(Multiplication, 1), (Eof, 1)]),
+        ("/", &[(Division, 1), (Eof, 1)]),
+        ("%", &[(Modulus, 1), (Eof, 1)]),
+        // remaining two- and three-char operators standalone
+        ("*=", &[(MultiplicationEqual, 1), (Eof, 1)]),
+        ("/=", &[(DivisionEqual, 1), (Eof, 1)]),
+        ("%=", &[(ModulusEqual, 1), (Eof, 1)]),
+        ("&&", &[(LogicalAnd, 1), (Eof, 1)]),
+        ("||", &[(LogicalOr, 1), (Eof, 1)]),
+        ("&&=", &[(LogicalAndEqual, 1), (Eof, 1)]),
+        ("||=", &[(LogicalOrEqual, 1), (Eof, 1)]),
         // maximal munch: the longer operator wins, and whatever's left over
         // afterward is tokenized on its own, not swallowed or dropped
         ("===", &[(Equality, 1), (Assignment, 1), (Eof, 1)]),
@@ -322,6 +337,26 @@ fn operators() {
         ("+==", &[(PlusEqual, 1), (Assignment, 1), (Eof, 1)]),
         ("-==", &[(MinusEqual, 1), (Assignment, 1), (Eof, 1)]),
         (":::", &[(DoubleColon, 1), (Colon, 1), (Eof, 1)]),
+        (
+            "*==",
+            &[(MultiplicationEqual, 1), (Assignment, 1), (Eof, 1)],
+        ),
+        ("/==", &[(DivisionEqual, 1), (Assignment, 1), (Eof, 1)]),
+        ("&&==", &[(LogicalAndEqual, 1), (Assignment, 1), (Eof, 1)]),
+        ("||==", &[(LogicalOrEqual, 1), (Assignment, 1), (Eof, 1)]),
+        ("&&&&", &[(LogicalAnd, 1), (LogicalAnd, 1), (Eof, 1)]),
+        ("=>=", &[(FatArrow, 1), (Assignment, 1), (Eof, 1)]),
+        (
+            "!!x",
+            &[
+                (LogicalNot, 1),
+                (LogicalNot, 1),
+                (Ident("x".to_string()), 1),
+                (Eof, 1),
+            ],
+        ),
+        // a space splits a compound operator into its parts
+        ("+ =", &[(Plus, 1), (Assignment, 1), (Eof, 1)]),
         // `++`/`--` are NOT operators in mosquito - just two separate tokens
         ("++", &[(Plus, 1), (Plus, 1), (Eof, 1)]),
         ("--", &[(Minus, 1), (Minus, 1), (Eof, 1)]),
@@ -385,6 +420,76 @@ fn error_on_unknown_operators() {
     // So a single | should be an error
     match lex_err("|") {
         LexError::UnknownOperator { .. } => {}
+        other => panic!("expected UnknownOperator, got {other:?}"),
+    }
+
+    // same for a single & (only && is supported), including leftovers after a valid operator
+    for src in ["&", "& &", "&&&", "|||", "a & b"] {
+        match lex_err(src) {
+            LexError::UnknownOperator { .. } => {}
+            other => panic!("{src:?}: expected UnknownOperator, got {other:?}"),
+        }
+    }
+}
+
+#[test]
+fn column_is_tracked_across_operators() {
+    // `a == "oops`: the string literal starts at column 5
+    match lex_err("a == \"oops") {
+        LexError::UnterminatedString { start_idx, .. } => assert_eq!(start_idx, 5),
+        other => panic!("expected UnterminatedString, got {other:?}"),
+    }
+}
+
+#[test]
+fn unknown_operator_position_is_line_relative() {
+    // `|` is the third char on line 2, so column 2 (not absolute offset 4)
+    match lex_err("x\n  |") {
+        LexError::UnknownOperator {
+            line, start_idx, ..
+        } => {
+            assert_eq!(line, 2);
+            assert_eq!(start_idx, 2);
+        }
+        other => panic!("expected UnknownOperator, got {other:?}"),
+    }
+}
+
+#[test]
+fn unknown_characters_are_errors_not_panics() {
+    for src in ["@", "#", "^", "x @ y"] {
+        assert!(
+            Lexer::new(src).tokenize().is_err(),
+            "{src:?} should be a lex error"
+        );
+    }
+}
+
+#[test]
+fn columns_are_line_relative_on_later_lines() {
+    match lex_err("x\n a == \"oops") {
+        LexError::UnterminatedString { line, start_idx } => {
+            assert_eq!(line, 2);
+            assert_eq!(start_idx, 6);
+        }
+        other => panic!("expected UnterminatedString, got {other:?}"),
+    }
+
+    match lex_err("x\ny\n  &&= \"oops") {
+        LexError::UnterminatedString { line, start_idx } => {
+            assert_eq!(line, 3);
+            assert_eq!(start_idx, 6);
+        }
+        other => panic!("expected UnterminatedString, got {other:?}"),
+    }
+
+    match lex_err("x\n  @") {
+        LexError::UnknownOperator {
+            line, start_idx, ..
+        } => {
+            assert_eq!(line, 2);
+            assert_eq!(start_idx, 2);
+        }
         other => panic!("expected UnknownOperator, got {other:?}"),
     }
 }
