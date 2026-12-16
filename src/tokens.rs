@@ -1,3 +1,5 @@
+use std::fmt;
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum TokenType {
     // Punctuations
@@ -70,6 +72,19 @@ pub enum TokenType {
     Bool(bool),
     Char(char),
     StringVal(String),
+}
+
+impl fmt::Display for TokenType {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Number(val) => write!(f, "(NUM {val})"),
+            Self::Ident(val) => write!(f, "(IDENT `{val}`)"),
+            Self::Bool(val) => write!(f, "(BOOL {val})"),
+            Self::Char(val) => write!(f, "(CHAR {val:?})"),
+            Self::StringVal(val) => write!(f, "(STR {val:?})"),
+            _ => write!(f, "{self:?}"),
+        }
+    }
 }
 
 impl TokenType {

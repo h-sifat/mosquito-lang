@@ -1,29 +1,39 @@
 use lexer::Lexer;
 use std::fs::read_to_string;
 
+use crate::tokens::Spanned;
+
 mod lexer;
 mod tokens;
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    match read_to_string("docs/hello.msqt") {
-        Ok(program) => {
-            println!("{}", program);
-            let mut lexer = Lexer::new(&program);
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let program = read_to_string("docs/hello.msqt")?;
+    let mut lexer = Lexer::new(&program);
+    let spanned_tokens = lexer.tokenize()?;
 
-            match lexer.tokenize() {
-                Ok(tokens) => {
-                    println!("{:?}", tokens);
-                    Ok(())
-                }
-                Err(error) => {
-                    eprintln!("Could not tokenize program! Error: {}", error);
-                    Err(Box::new(error))
-                }
+    let mut last_line = 0;
+
+    for Spanned { token, line } in spanned_tokens {
+        if last_line != line {
+            if last_line != 0 {
+                println!();
             }
+
+            print!("{line:>3}:");
+            last_line = line;
         }
-        Err(error) => {
-            eprintln!("Could not read program! Error: {}", error);
-            Err(Box::new(error))
-        }
+
+        print!(" {}", token);
+    }
+
+    println!();
+
+    Ok(())
+}
+
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("Error: {error}");
+        std::process::exit(1);
     }
 }

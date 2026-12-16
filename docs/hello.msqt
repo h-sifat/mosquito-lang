@@ -1,4 +1,56 @@
 // hello, mosquito!
 
-let x = 'x';
+const MAX_LEN: num = 5;
+let name: str = "Alex\tHossain\n";
+let initial: char = 'x';
+let isOpen: bool = false;
+let ratio = 3.14 * 2;
 
+function add(a: num, b: num): num {
+    return a + b;
+}
+
+let i = 0;
+let total = 0;
+
+while (i < MAX_LEN && !isOpen) {
+    total += add(i, 1);
+    i += 1;
+
+    if (total >= 10 || i == 3) {
+        break;
+    } else if (total != 7) {
+        continue;
+    }
+}
+
+let kind = total <= 4 ? "small" : "large";
+
+enum Result<V> {
+    Ok(V),
+    Error(str)
+}
+
+let res: Result<str> = Result::Ok("hello");
+
+match res {
+    Ok(value) => print("value:", value),
+    Error(err) => print("error:", err)
+}
+
+class Person {
+    pub name: str;
+
+    init(name: str) {
+        self.name = name;
+    }
+
+    introduce() {
+        print("Hi, I'm", self.name);
+    }
+}
+
+const mut person = new Person("Alex");
+person.introduce();
+total %= 4;
+isOpen ||= true;
